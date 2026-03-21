@@ -1,0 +1,16 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Environment
+.env
+
+# MediaPipe model file (large, no need to push)
+models/pose_landmarker.task
+
+# OS
+.DS_Store
