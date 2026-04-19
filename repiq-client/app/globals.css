@@ -1,5 +1,30 @@
 @import "tailwindcss";
 
+@theme {
+  /* Spacing — REQUIRED for Tailwind v4: all utilities use calc(var(--spacing) * N) */
+  --spacing: 0.25rem;
+
+  --color-primary: #69f6b8;
+  --color-primary-container: #06b77f;
+  --color-on-primary-container: #002919;
+  --color-surface: #0c0e12;
+  --color-on-surface: #f6f6fc;
+  --color-on-surface-variant: #aaabb0;
+  --color-tertiary: #77e6ff;
+  --color-secondary: #5afcd2;
+  --color-outline-variant: #46484d;
+  --color-surface-container-lowest: #000000;
+  --color-surface-container-low: #111318;
+  --color-surface-container: #171a1f;
+  --color-surface-container-high: #1d2025;
+  --color-surface-container-highest: #23262c;
+  --color-surface-bright: #292c33;
+
+  --font-body: var(--font-body-family), sans-serif;
+  --font-headline: var(--font-headline-family), sans-serif;
+  --font-label: var(--font-body-family), sans-serif;
+}
+
 /* ── Design tokens ─────────────────────────────────────────────────────────── */
 :root {
   --background:    #09090b;
@@ -19,13 +44,16 @@
   --yellow:        #fbbf24;
   --green-bg:      rgba(0, 220, 130, 0.1);
   
-  --font-sans:     var(--font-geist, system-ui, sans-serif);
+  --font-sans:     var(--font-body-family, system-ui, sans-serif);
   --radius:        16px;
   --radius-sm:     10px;
 }
 
 /* ── Base resets ───────────────────────────────────────────────────────────── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* NOTE: Tailwind v4's preflight (included via @import "tailwindcss") already
+   handles box-sizing: border-box, margin resets, and sensible defaults.
+   Do NOT add a universal * { margin:0; padding:0 } reset here — it will
+   override Tailwind utility classes and collapse all spacing. */
 html { scroll-behavior: smooth; }
 body {
   font-family: var(--font-sans);
@@ -34,6 +62,22 @@ body {
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ── Scrollbar ─────────────────────────────────────────────────────────────── */
