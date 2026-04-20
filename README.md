@@ -17,21 +17,21 @@ RepIQ is a comprehensive AI exercise coaching platform designed to automatically
 2. **Backend extracts pose landmarks using MediaPipe:** The video is processed frame-by-frame through MediaPipe's Pose Landmarker to locate body joints.
 3. **Joint angles computed frame by frame:** Crucial angles (like knee, elbow, and back) are mathematically calculated across the timeline.
 4. **Rep detection using angle threshold logic:** The system segments the video into individual reps by monitoring peak extensions.
-5. **8 features extracted per rep:** A standardized set of summary statistics (minimums, ranges, and ratios) is extracted for every detected rep.
+5. **8 features extracted per rep:** A standardized feature vector is extracted per rep (primary/secondary mins, ranges, means, secondary angle at rep bottom, and movement ratio).
 6. **RandomForest model predicts correct/incorrect per rep:** Individual reps are classified by pre-trained scikit-learn models.
-7. **AI generates personalized coaching suggestion:** Leveraging the OpenAI SDK (via aipipe), a personalized, overall form correction summary is generated based on the aggregated rep data.
+7. **AI (or fallback rules) generates overall coaching suggestion:** If `AIPIPE_TOKEN` is configured, the backend uses the OpenAI SDK (via aipipe) to generate a personalized summary; otherwise it falls back to rule-based suggestions.
 8. **Frontend displays full rep-by-rep report:** The user receives a detailed breakdown of their biomechanics and direct feedback on how to improve.
 
 ### Architecture Diagram
 ```text
-Frontend → FastAPI → MediaPipe → ML Model → AI API → Report
+Frontend → FastAPI → MediaPipe → ML Model → (AI API or Rule Engine) → Report
 ```
 
 ## Tech Stack 🛠
 
 | Backend | Frontend |
 | :--- | :--- |
-| **Python** | **Next.js 14** |
+| **Python** | **Next.js 16** |
 | **FastAPI** | **TypeScript** |
 | **MediaPipe** (Pose Tracking) | **Tailwind CSS** (Styling) |
 | **OpenCV** (Video Processing) | |
@@ -79,7 +79,7 @@ The models were evaluated using **LOO (Leave-One-Out) cross validation**, achiev
 ### Prerequisites
 - Python 3.10+
 - Node.js 18+
-- aipipe token (from aipipe.org)
+- aipipe token (optional, for AI-generated overall suggestions via aipipe.org)
 
 ### Backend Setup
 1. `cd repiq-api`
@@ -96,10 +96,11 @@ The models were evaluated using **LOO (Leave-One-Out) cross validation**, achiev
    ```bash
    curl -o models/pose_landmarker.task -L https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
    ```
-5. Create a `.env` file and add your AI token:
+5. *(Optional)* Create a `.env` file and add your AI token to enable AI-generated overall suggestions:
    ```env
    AIPIPE_TOKEN=your_token_here
    ```
+   If omitted, the backend falls back to rule-based overall suggestions.
 6. Run the server:
    ```bash
    uvicorn main:app --reload
@@ -175,6 +176,7 @@ Upload a video for full end-to-end analysis.
 - **Small Training Dataset:** The underlying ML models are currently v1 proofs-of-concept.
 - **Side View Video Required:** The system requires a clear side-profile view to accurately measure primary and secondary joint angles.
 - **Lighting Sensitivity:** Works best in reasonably good, consistent lighting without excessive motion blur.
+- **Hardcoded Backend URL in Frontend:** `repiq-client/lib/api.ts` currently points to `http://localhost:8000`, so this should be changed for non-local deployments.
 - **sklearn Version Mismatch:** You may encounter a deprecation or version mismatch warning if your local scikit-learn version differs from the version used to train the `.pkl` models.
 
 ## Future Improvements 🔮
