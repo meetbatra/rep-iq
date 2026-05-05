@@ -1,53 +1,49 @@
+"""
+services/suggestions.py
+
+Thin dispatcher layer — routes per-rep feedback to the correct exercise module.
+
+To add a new exercise:
+  1. Create services/exercises/<name>.py and implement get_correction_cue(features) -> str
+  2. Register it in services/exercises/__init__.py
+
+No exercise logic lives here.
+"""
+
 import random
-from core.config import openai_client
-from prompts.coaching import POSITIVE_CUES, get_rep_correction_prompt, get_overall_coaching_prompt
+from prompts.coaching import POSITIVE_CUES
+from services.exercises import EXERCISE_REGISTRY
+
 
 def generate_rep_suggestion(exercise: str, prediction: str, features: list) -> str:
     """
-    Return a short voice cue for a single repetition.
-    Correct reps get a hardcoded fast response.
-    Incorrect reps get an LLM-generated cue using direct OpenAI.
+    Return a short spoken coaching cue for a single repetition.
+
+    - Correct reps  → random positive reinforcement phrase.
+    - Incorrect reps → delegates to the exercise-specific module via the registry.
+    - Unknown exercise or insufficient features → safe generic fallback.
+
+    Synchronous and O(1); safe to call directly from any FastAPI route.
     """
     if prediction == "correct":
         return random.choice(POSITIVE_CUES)
 
-    if not openai_client:
-        return "Please check your form and try again."
+    cue_fn = EXERCISE_REGISTRY.get(exercise)
 
-    try:
-        prompt = get_rep_correction_prompt(exercise, features)
+    if cue_fn is None:
+        # Exercise not yet registered — safe fallback
+        return "Check your form"
 
-        response = openai_client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=30,
-            temperature=0.7,
-        )
-        return response.choices[0].message.content.strip()
-    except Exception as exc:
-        print(f"[generate_rep_suggestion] LLM failed: {exc}")
-        return "Check your form and try again."
+    if len(features) < 7:
+        # Guard: not enough features to make a meaningful decision
+        return "Check your form"
+
+    return cue_fn(features)
+
 
 def generate_ai_suggestion(exercise: str, report: dict):
     """
-    Call OpenAI directly to generate an overall personalized coaching suggestion
-    based on the full rep-by-rep report.
+    Placeholder for the overall end-of-session coaching summary.
+    LLM has been removed for now; returns None so callers handle gracefully.
     """
-    if not openai_client:
-        return None
-
-    try:
-        prompt = get_overall_coaching_prompt(exercise, report)
-
-        response = openai_client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=150,
-            temperature=0.7,
-        )
-
-        return response.choices[0].message.content.strip()
-
-    except Exception as exc:
-        print(f"[generate_ai_suggestion] Failed to generate AI suggestion: {exc}")
-        return None
+    return None

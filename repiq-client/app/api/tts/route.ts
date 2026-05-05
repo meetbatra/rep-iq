@@ -4,7 +4,7 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const text = searchParams.get('text');
-    const voiceId = searchParams.get('voiceId') || 'en-US-marcus';
+    const voiceId = searchParams.get('voiceId') || 'en-US-charles';
 
     if (!text) {
       return NextResponse.json({ error: 'Text is required' }, { status: 400 });
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
       headers: {
         'Content-Type': 'application/json',
         'api-key': murfApiKey,
-        'Accept': 'audio/mpeg'
+        'Accept': 'audio/mpeg, application/json, */*'
       },
       body: JSON.stringify({
         voiceId: voiceId,

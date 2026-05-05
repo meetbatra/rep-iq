@@ -1,12 +1,7 @@
 import type { Metadata } from 'next';
-import { Inter, Manrope, Geist } from 'next/font/google';
+import type { CSSProperties } from 'react';
 import './globals.css';
 import { cn } from "@/lib/utils";
-
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-body-family' });
-const manrope = Manrope({ subsets: ['latin'], variable: '--font-headline-family' });
 
 export const metadata: Metadata = {
   title: 'RepIQ',
@@ -21,7 +16,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={cn(inter.variable, manrope.variable, "font-sans dark", geist.variable)}>
+    <html
+      lang="en"
+      className={cn("font-sans dark")}
+      style={
+        {
+          '--font-sans': 'Inter, Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+          '--font-body-family': 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+          '--font-headline-family': 'Manrope, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        } as CSSProperties
+      }
+    >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

@@ -41,6 +41,7 @@ export function usePoseTracker({
   const [isInitializing, setIsInitializing] = useState(true);
   const [isCameraReady, setIsCameraReady] = useState(false);
   const [isPoseReady, setIsPoseReady] = useState(false);
+  const [isReadyToStart, setIsReadyToStart] = useState(false);
   const [poseError, setPoseError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [currentAngle, setCurrentAngle] = useState<number>(0);
@@ -55,14 +56,20 @@ export function usePoseTracker({
     video.play().then(() => {
       cameraReadyRef.current = true;
       setIsCameraReady(true);
-      setIsInitializing(false);
-      if (!loopStartedRef.current) {
-        loopStartedRef.current = true;
-        startDetectionLoop();
+      if (poseReadyRef.current) {
+        setIsReadyToStart(true);
+        setIsInitializing(false);
       }
     }).catch(() => {
       // User gesture required or autoplay blocked.
     });
+  };
+
+  const startDetection = () => {
+    if (!loopStartedRef.current && cameraReadyRef.current && poseReadyRef.current) {
+      loopStartedRef.current = true;
+      startDetectionLoop();
+    }
   };
 
   const predictRep = async (features: number[]): Promise<{ prediction: string; confidence: number; suggestion?: string }> => {
@@ -192,13 +199,12 @@ export function usePoseTracker({
   useEffect(() => {
     let mounted = true;
 
-    const maybeStart = () => {
+    const maybeReady = () => {
       if (!mounted) return;
-      if (!cameraReadyRef.current) return;
-      if (loopStartedRef.current) return;
-      loopStartedRef.current = true;
-      setIsInitializing(false);
-      startDetectionLoop();
+      if (cameraReadyRef.current && poseReadyRef.current) {
+        setIsReadyToStart(true);
+        setIsInitializing(false);
+      }
     };
 
     const initializeMediaPipe = async () => {
@@ -221,7 +227,7 @@ export function usePoseTracker({
           repDetectorRef.current = new RepDetector(exercise);
           poseReadyRef.current = true;
           setIsPoseReady(true);
-          maybeStart();
+          maybeReady();
         }
       } catch (err) {
         if (mounted) {
@@ -244,8 +250,7 @@ export function usePoseTracker({
           const markReady = () => {
             cameraReadyRef.current = true;
             setIsCameraReady(true);
-            setIsInitializing(false);
-            maybeStart();
+            maybeReady();
           };
           video.onloadeddata = markReady;
           video.onplaying = markReady;
@@ -281,6 +286,7 @@ export function usePoseTracker({
     isInitializing,
     isCameraReady,
     isPoseReady,
+    isReadyToStart,
     poseError,
     error,
     currentAngle,
@@ -288,6 +294,7 @@ export function usePoseTracker({
     isInRep,
     isAnalyzing,
     lastResult,
-    forceStartCamera
+    forceStartCamera,
+    startDetection
   };
 }
