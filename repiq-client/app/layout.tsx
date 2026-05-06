@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { CSSProperties } from 'react';
+import { ClerkProvider } from '@clerk/nextjs';
 import './globals.css';
 import { cn } from "@/lib/utils";
 
@@ -36,7 +37,30 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-background text-foreground font-body antialiased min-h-screen">
-        <TooltipProvider>{children}</TooltipProvider>
+        <ClerkProvider
+          appearance={{
+            variables: {
+              colorPrimary: '#69f6b8',
+              colorPrimaryForeground: '#002919',
+              colorBackground: '#111318',
+              colorForeground: '#f6f6fc',
+              colorInput: '#1d2025',
+              colorInputForeground: '#f6f6fc',
+              colorMuted: '#171a1f',
+              colorMutedForeground: '#aaabb0',
+              colorBorder: '#46484d',
+              colorRing: '#69f6b8',
+              colorDanger: '#f87171',
+              borderRadius: '0.75rem',
+              fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+            },
+            captcha: {
+              theme: 'dark',
+            },
+          }}
+        >
+          <TooltipProvider>{children}</TooltipProvider>
+        </ClerkProvider>
       </body>
     </html>
   );

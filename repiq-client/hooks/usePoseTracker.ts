@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, RefObject } from 'react';
 import { PoseLandmarker, FilesetResolver, DrawingUtils } from '@mediapipe/tasks-vision';
 import { RepDetector } from '@/lib/repDetection';
 import { computeAngles, computeFeatures } from '@/lib/angles';
@@ -37,8 +37,10 @@ export function usePoseTracker({
   const loopStartedRef = useRef(false);
   const lastTimestampRef = useRef(0);
   const isDetectingRef = useRef(false);
+  const initStartedRef = useRef(false);
+  const unmountedRef = useRef(false);
 
-  const [isInitializing, setIsInitializing] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(false);
   const [isCameraReady, setIsCameraReady] = useState(false);
   const [isPoseReady, setIsPoseReady] = useState(false);
   const [isReadyToStart, setIsReadyToStart] = useState(false);
@@ -49,8 +51,13 @@ export function usePoseTracker({
   const [isInRep, setIsInRep] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [lastResult, setLastResult] = useState<{ prediction: string; confidence: number } | null>(null);
+  const correctRepCountRef = useRef(0);
 
   const forceStartCamera = () => {
+    if (!initStartedRef.current) {
+      return;
+    }
+
     const video = videoRef.current;
     if (!video) return;
     video.play().then(() => {
@@ -91,6 +98,8 @@ export function usePoseTracker({
     }
     return { prediction: 'unknown', confidence: 0 };
   };
+
+  const isCorrectPrediction = (prediction: string) => prediction.toLowerCase() === 'correct';
 
   const startDetectionLoop = () => {
     const detectFrame = async () => {
@@ -167,13 +176,17 @@ export function usePoseTracker({
             }
 
             resultsRef.current.push(resultObj);
-            setRepCount(repDetectorRef.current.repCount);
             setLastResult({ prediction: prediction.prediction, confidence: prediction.confidence });
             setIsAnalyzing(false);
 
+            if (isCorrectPrediction(prediction.prediction)) {
+              correctRepCountRef.current += 1;
+              setRepCount(correctRepCountRef.current);
+            }
+
             setTimeout(() => setLastResult(null), 3000);
 
-            if (repDetectorRef.current.repCount >= targetReps) {
+            if (correctRepCountRef.current >= targetReps) {
               onSessionComplete(resultsRef.current);
               return;
             }
@@ -196,11 +209,18 @@ export function usePoseTracker({
     detectFrame();
   };
 
-  useEffect(() => {
-    let mounted = true;
+  const initializeTracker = useCallback(async () => {
+    if (initStartedRef.current || unmountedRef.current) {
+      return;
+    }
+
+    initStartedRef.current = true;
+    setIsInitializing(true);
+    setPoseError(null);
+    setError(null);
 
     const maybeReady = () => {
-      if (!mounted) return;
+      if (unmountedRef.current) return;
       if (cameraReadyRef.current && poseReadyRef.current) {
         setIsReadyToStart(true);
         setIsInitializing(false);
@@ -222,17 +242,18 @@ export function usePoseTracker({
           numPoses: 1
         });
 
-        if (mounted) {
+        if (!unmountedRef.current) {
           poseLandmarkerRef.current = poseLandmarker;
           repDetectorRef.current = new RepDetector(exercise);
           poseReadyRef.current = true;
           setIsPoseReady(true);
           maybeReady();
         }
-      } catch (err) {
-        if (mounted) {
+      } catch {
+        if (!unmountedRef.current) {
           setPoseError('Pose detection unavailable. Camera will still display.');
           poseReadyRef.current = false;
+          setIsInitializing(false);
         }
       }
     };
@@ -243,11 +264,12 @@ export function usePoseTracker({
           video: { width: 1280, height: 720 }
         });
 
-        if (mounted && videoRef.current) {
+        if (!unmountedRef.current && videoRef.current) {
           streamRef.current = stream;
           const video = videoRef.current;
           video.srcObject = stream;
           const markReady = () => {
+            if (unmountedRef.current) return;
             cameraReadyRef.current = true;
             setIsCameraReady(true);
             maybeReady();
@@ -257,19 +279,22 @@ export function usePoseTracker({
           video.play().then(markReady).catch(() => {
             // Autoplay may be blocked; wait for user interaction.
           });
-          setIsInitializing(false);
         }
-      } catch (err) {
-        if (mounted) {
+      } catch {
+        if (!unmountedRef.current) {
           setError('Camera access denied. Please allow camera access and refresh.');
+          setIsInitializing(false);
         }
       }
     };
 
-    Promise.all([initializeMediaPipe(), initializeCamera()]);
+    await Promise.all([initializeMediaPipe(), initializeCamera()]);
+  }, [exercise, videoRef]);
 
+  useEffect(() => {
+    unmountedRef.current = false;
     return () => {
-      mounted = false;
+      unmountedRef.current = true;
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
       }
@@ -280,9 +305,10 @@ export function usePoseTracker({
         poseLandmarkerRef.current.close();
       }
     };
-  }, [exercise]);
+  }, []);
 
   return {
+    initializeTracker,
     isInitializing,
     isCameraReady,
     isPoseReady,

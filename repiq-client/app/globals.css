@@ -96,6 +96,20 @@ body {
   overflow-x: hidden;
 }
 
+/* Clerk UserButton popover hard override (menu text was rendering black). */
+[class*="cl-userButtonPopover"] {
+  color: #f6f6fc !important;
+}
+
+[class*="cl-userButtonPopover"] * {
+  color: #f6f6fc !important;
+}
+
+[class*="cl-userButtonPopoverCard"] {
+  background: #111318 !important;
+  border: 1px solid #46484d !important;
+}
+
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';
   font-style: normal;

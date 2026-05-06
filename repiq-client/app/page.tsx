@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Show, SignInButton, SignUpButton, UserButton } from '@clerk/nextjs';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -58,6 +59,33 @@ export default function HomePage() {
             </a>
           </li>
         </ul>
+
+        <div className="flex items-center gap-3">
+          <Show when="signed-out">
+            <SignInButton mode="modal">
+              <button className="h-10 px-4 rounded-full border border-outline-variant/40 text-on-surface-variant hover:text-on-surface hover:border-primary/40 transition-colors text-sm font-semibold">
+                Sign In
+              </button>
+            </SignInButton>
+            <SignUpButton mode="modal">
+              <button className="h-10 px-4 rounded-full bg-primary text-primary-foreground hover:opacity-90 transition-opacity text-sm font-semibold">
+                Sign Up
+              </button>
+            </SignUpButton>
+          </Show>
+          <Show when="signed-in">
+            <UserButton
+              appearance={{
+                elements: {
+                  userButtonPopoverCard: 'bg-surface-container-low border border-outline-variant/40',
+                  userButtonPopoverActionButton: 'text-on-surface hover:bg-surface-container-high',
+                  userButtonPopoverActionButtonText: 'text-on-surface',
+                  userButtonPopoverFooter: 'border-t border-outline-variant/30',
+                },
+              }}
+            />
+          </Show>
+        </div>
 
       </nav>
 

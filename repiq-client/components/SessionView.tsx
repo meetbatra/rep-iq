@@ -11,13 +11,13 @@ interface SessionViewProps {
   onSessionComplete: (results: RepResult[]) => void;
 }
 
-type SessionState = 'initializing' | 'ready' | 'countdown' | 'active';
+type BootState = 'preloading' | 'initializing' | 'ready' | 'countdown' | 'active';
 
 export default function SessionView({ exercise, targetReps, onSessionComplete }: SessionViewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const [sessionState, setSessionState] = useState<SessionState>('initializing');
+  const [sessionState, setSessionState] = useState<BootState>('preloading');
   const [countdown, setCountdown] = useState(5);
 
   const { ttsStatus, loadingProgress, ttsError, ensureReady, unlockAudio, queueAudio } = useKokoroTTS();
@@ -25,7 +25,6 @@ export default function SessionView({ exercise, targetReps, onSessionComplete }:
   const {
     isInitializing,
     poseError,
-    isPoseReady,
     isReadyToStart,
     error,
     currentAngle,
@@ -33,6 +32,7 @@ export default function SessionView({ exercise, targetReps, onSessionComplete }:
     isInRep,
     isAnalyzing,
     lastResult,
+    initializeTracker,
     forceStartCamera,
     startDetection
   } = usePoseTracker({
@@ -44,7 +44,22 @@ export default function SessionView({ exercise, targetReps, onSessionComplete }:
     queueAudio
   });
 
-  // Watch for when resources are fully loaded to move to 'ready' state
+  // Stage 1: preload voice model before opening camera.
+  useEffect(() => {
+    if (sessionState === 'preloading') {
+      ensureReady();
+    }
+  }, [ensureReady, sessionState]);
+
+  // Stage 2: once TTS is ready, start camera + pose initialization.
+  useEffect(() => {
+    if (sessionState === 'preloading' && ttsStatus === 'ready') {
+      setSessionState('initializing');
+      void initializeTracker();
+    }
+  }, [initializeTracker, sessionState, ttsStatus]);
+
+  // Stage 3: camera + pose ready -> show final start dialog.
   useEffect(() => {
     if (isReadyToStart && sessionState === 'initializing') {
       setSessionState('ready');
@@ -60,20 +75,13 @@ export default function SessionView({ exercise, targetReps, onSessionComplete }:
       return () => clearTimeout(timer);
     }
 
-    if (ttsStatus === 'loading') {
-      // Hold the transition until model warm-up finishes.
-      return;
-    }
-
     setSessionState('active');
     startDetection();
-  }, [sessionState, countdown, startDetection, ttsStatus]);
+  }, [sessionState, countdown, startDetection]);
 
   const handleStartClick = () => {
     void unlockAudio();
-    // Start loading Kokoro during the 5-second countdown so it's ready
-    // by the time the user completes their first rep.
-    ensureReady();
+    setCountdown(5);
     setSessionState('countdown');
   };
 
@@ -101,7 +109,7 @@ export default function SessionView({ exercise, targetReps, onSessionComplete }:
         autoPlay
         playsInline
         muted
-        className="absolute inset-0 z-0 h-full w-full object-cover"
+        className={`absolute inset-0 z-0 h-full w-full object-cover ${sessionState === 'preloading' ? 'opacity-0' : 'opacity-100'}`}
       />
 
       {/* Canvas overlay - only draw landmarks if not in initializing state */}
@@ -113,6 +121,35 @@ export default function SessionView({ exercise, targetReps, onSessionComplete }:
       {/* UI Overlays */}
       <div className="absolute inset-0 z-20 pointer-events-none">
         
+        {/* TTS Preloading State (before camera opens) */}
+        {sessionState === 'preloading' && (
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-background pointer-events-auto transition-all duration-500">
+            <div className="text-center space-y-6 max-w-sm px-6">
+              <div className="relative w-20 h-20 mx-auto">
+                <div className="absolute inset-0 rounded-full border-t-4 border-primary animate-spin"></div>
+                <div className="absolute inset-2 rounded-full border-b-4 border-tertiary animate-spin shadow-[0_0_15px_rgba(105,246,184,0.3)]"></div>
+              </div>
+              <p className="text-2xl font-headline font-bold text-transparent bg-clip-text bg-gradient-to-r from-primary to-tertiary">
+                Preparing Voice Model...
+              </p>
+              <p className="text-on-surface-variant text-sm">
+                Downloading once. Future sessions start instantly.
+              </p>
+              {ttsStatus === 'loading' && (
+                <div className="mx-auto max-w-xs bg-surface-container-low/80 border border-outline-variant/30 rounded-full px-5 py-2 text-sm text-on-surface-variant shadow-lg">
+                  Loading voice model... {loadingProgress}%
+                </div>
+              )}
+              {ttsStatus === 'error' && (
+                <div className="mx-auto max-w-xs bg-destructive/85 text-destructive-foreground border border-destructive-foreground/20 rounded-xl px-4 py-3 text-xs shadow-lg">
+                  Voice model failed to load.
+                  {ttsError ? ` (${ttsError})` : ''}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Initializing State */}
         {sessionState === 'initializing' && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/80 backdrop-blur-md pointer-events-auto transition-all duration-500">
@@ -166,18 +203,6 @@ export default function SessionView({ exercise, targetReps, onSessionComplete }:
               </span>
             </div>
             {/* TTS model download badge — only visible on first ever load */}
-            {ttsStatus === 'loading' && (
-              <div className="absolute bottom-12 left-1/2 -translate-x-1/2 bg-surface-container-low/80 backdrop-blur-md border border-outline-variant/30 rounded-full px-5 py-2 flex items-center gap-3 text-sm text-on-surface-variant shadow-lg">
-                <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
-                {countdown <= 0 ? `Preparing voice model... ${loadingProgress}%` : `Loading voice model... ${loadingProgress}%`}
-              </div>
-            )}
-            {ttsStatus === 'error' && (
-              <div className="absolute bottom-12 left-1/2 -translate-x-1/2 bg-destructive/85 text-destructive-foreground border border-destructive-foreground/20 rounded-full px-5 py-2 text-xs shadow-lg">
-                Voice model failed to load. Session continues without voice.
-                {ttsError ? ` (${ttsError})` : ''}
-              </div>
-            )}
           </div>
         )}
         
