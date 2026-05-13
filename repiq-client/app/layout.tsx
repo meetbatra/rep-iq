@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { CSSProperties } from 'react';
 import { ClerkProvider } from '@clerk/nextjs';
+import { dark } from '@clerk/themes';
 import './globals.css';
 import { cn } from "@/lib/utils";
 
@@ -39,20 +40,29 @@ export default function RootLayout({
       <body className="bg-background text-foreground font-body antialiased min-h-screen">
         <ClerkProvider
           appearance={{
+            baseTheme: dark,
             variables: {
               colorPrimary: '#69f6b8',
-              colorPrimaryForeground: '#002919',
               colorBackground: '#111318',
-              colorForeground: '#f6f6fc',
-              colorInput: '#1d2025',
-              colorInputForeground: '#f6f6fc',
-              colorMuted: '#171a1f',
-              colorMutedForeground: '#aaabb0',
-              colorBorder: '#46484d',
-              colorRing: '#69f6b8',
+              colorNeutral: '#2c3037',
               colorDanger: '#f87171',
+              colorText: '#f6f6fc',
+              colorTextSecondary: '#aaabb0',
+              colorTextOnPrimaryBackground: '#002919',
+              colorInputText: '#f6f6fc',
+              colorInputBackground: '#1d2025',
               borderRadius: '0.75rem',
               fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+            },
+            elements: {
+              card: 'bg-surface-container-low border border-outline-variant/40',
+              formButtonPrimary: 'text-[#002919] hover:opacity-90 transition-opacity',
+              socialButtonsBlockButton:
+                'border border-slate-500/70 text-on-surface hover:border-slate-400 focus-visible:border-slate-400',
+              socialButtonsBlockButtonText: 'text-on-surface',
+              formFieldInput: 'text-on-surface',
+              footerActionText: 'text-on-surface-variant',
+              footerActionLink: 'text-on-surface',
             },
             captcha: {
               theme: 'dark',

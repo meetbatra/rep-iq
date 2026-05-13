@@ -79,7 +79,6 @@ export default function HomePage() {
                 elements: {
                   userButtonPopoverCard: 'bg-surface-container-low border border-outline-variant/40',
                   userButtonPopoverActionButton: 'text-on-surface hover:bg-surface-container-high',
-                  userButtonPopoverActionButtonText: 'text-on-surface',
                   userButtonPopoverFooter: 'border-t border-outline-variant/30',
                 },
               }}
@@ -226,15 +225,28 @@ export default function HomePage() {
                 ) : null}
               </div>
 
-              <Button
-                onClick={startSession}
-                disabled={isStartDisabled}
-                size="lg"
-                className="w-full bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-lg h-14 rounded-xl transition-all relative z-10 hover:opacity-90 disabled:opacity-50"
-              >
-                Begin Session
-                <span className="material-symbols-outlined">arrow_forward</span>
-              </Button>
+              <Show when="signed-in">
+                <Button
+                  onClick={startSession}
+                  disabled={isStartDisabled}
+                  size="lg"
+                  className="w-full bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-lg h-14 rounded-xl transition-all relative z-10 hover:opacity-90 disabled:opacity-50"
+                >
+                  Begin Session
+                  <span className="material-symbols-outlined">arrow_forward</span>
+                </Button>
+              </Show>
+              <Show when="signed-out">
+                <SignInButton mode="modal">
+                  <Button
+                    size="lg"
+                    className="w-full bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-lg h-14 rounded-xl transition-all relative z-10 hover:opacity-90"
+                  >
+                    Sign In to Start
+                    <span className="material-symbols-outlined">arrow_forward</span>
+                  </Button>
+                </SignInButton>
+              </Show>
             </div>
           </div>
         </section>
@@ -368,14 +380,27 @@ export default function HomePage() {
             <p className="font-body text-on-surface-variant text-lg md:text-xl max-w-2xl mb-12 relative z-10">
               Stop guessing if your form is right. Let AI guide you to better movement and faster results.
             </p>
-            <Button
-              size="lg"
-              onClick={startSession}
-              className="bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-xl px-12 h-16 rounded-full hover:shadow-[0_0_40px_rgba(105,246,184,0.5)] transition-all duration-300 relative z-10"
-            >
-              Start Live Session
-              <span className="material-symbols-outlined font-bold">arrow_forward</span>
-            </Button>
+            <Show when="signed-in">
+              <Button
+                size="lg"
+                onClick={startSession}
+                className="bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-xl px-12 h-16 rounded-full hover:shadow-[0_0_40px_rgba(105,246,184,0.5)] transition-all duration-300 relative z-10"
+              >
+                Start Live Session
+                <span className="material-symbols-outlined font-bold">arrow_forward</span>
+              </Button>
+            </Show>
+            <Show when="signed-out">
+              <SignInButton mode="modal">
+                <Button
+                  size="lg"
+                  className="bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-xl px-12 h-16 rounded-full hover:shadow-[0_0_40px_rgba(105,246,184,0.5)] transition-all duration-300 relative z-10"
+                >
+                  Sign In to Start
+                  <span className="material-symbols-outlined font-bold">arrow_forward</span>
+                </Button>
+              </SignInButton>
+            </Show>
           </div>
         </section>
       </main>
