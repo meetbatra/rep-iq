@@ -2,6 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Show, SignInButton, SignUpButton, UserButton } from '@clerk/nextjs';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
 
 type Exercise = 'squat' | 'pushup';
 type RepMode = 'preset' | 'custom';
@@ -55,6 +59,33 @@ export default function HomePage() {
             </a>
           </li>
         </ul>
+
+        <div className="flex items-center gap-3">
+          <Show when="signed-out">
+            <SignInButton mode="modal">
+              <button className="h-10 px-4 rounded-full border border-outline-variant/40 text-on-surface-variant hover:text-on-surface hover:border-primary/40 transition-colors text-sm font-semibold">
+                Sign In
+              </button>
+            </SignInButton>
+            <SignUpButton mode="modal">
+              <button className="h-10 px-4 rounded-full bg-primary text-primary-foreground hover:opacity-90 transition-opacity text-sm font-semibold">
+                Sign Up
+              </button>
+            </SignUpButton>
+          </Show>
+          <Show when="signed-in">
+            <UserButton
+              appearance={{
+                elements: {
+                  userButtonPopoverCard: 'bg-surface-container-low border border-outline-variant/40',
+                  userButtonPopoverActionButton: 'text-on-surface hover:bg-surface-container-high',
+                  userButtonPopoverActionButtonText: 'text-on-surface',
+                  userButtonPopoverFooter: 'border-t border-outline-variant/30',
+                },
+              }}
+            />
+          </Show>
+        </div>
 
       </nav>
 
@@ -115,26 +146,20 @@ export default function HomePage() {
               </div>
 
               <div className="bg-surface-container-highest p-1 rounded-full flex mb-8 relative z-10">
-                <button
+                <Button
+                  variant={exercise === 'squat' ? 'default' : 'ghost'}
                   onClick={() => setExercise('squat')}
-                  className={`flex-1 py-3 text-center rounded-full font-headline text-sm transition-all ${
-                    exercise === 'squat'
-                      ? 'bg-primary text-on-primary-container font-bold shadow-md'
-                      : 'text-on-surface-variant font-semibold hover:text-on-surface'
-                  }`}
+                  className={`flex-1 py-6 rounded-full font-headline text-sm ${exercise !== 'squat' && 'text-on-surface-variant hover:text-on-surface'}`}
                 >
                   Squat
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant={exercise === 'pushup' ? 'default' : 'ghost'}
                   onClick={() => setExercise('pushup')}
-                  className={`flex-1 py-3 text-center rounded-full font-headline text-sm transition-all ${
-                    exercise === 'pushup'
-                      ? 'bg-primary text-on-primary-container font-bold shadow-md'
-                      : 'text-on-surface-variant font-semibold hover:text-on-surface'
-                  }`}
+                  className={`flex-1 py-6 rounded-full font-headline text-sm ${exercise !== 'pushup' && 'text-on-surface-variant hover:text-on-surface'}`}
                 >
                   Push-up
-                </button>
+                </Button>
               </div>
 
               <div className="mb-10 relative z-10">
@@ -145,34 +170,36 @@ export default function HomePage() {
                   {REP_OPTIONS.map((rep) => {
                     const selected = repMode === 'preset' && repTarget === rep;
                     return (
-                      <button
+                      <Button
                         key={rep}
+                        variant={selected ? 'outline' : 'secondary'}
                         onClick={() => {
                           setRepMode('preset');
                           setRepTarget(rep);
                         }}
-                        className={`aspect-square rounded-2xl font-headline text-2xl font-bold transition-all flex items-center justify-center ${
+                        className={`aspect-square h-auto rounded-2xl font-headline text-2xl font-bold ${
                           selected
-                            ? 'bg-surface text-primary border border-primary/30 shadow-[0_0_15px_rgba(105,246,184,0.15)]'
-                            : 'bg-surface-container-highest text-on-surface-variant hover:bg-surface-bright hover:text-primary'
+                            ? 'border-primary/50 text-primary shadow-[0_0_15px_rgba(105,246,184,0.15)]'
+                            : 'text-on-surface-variant hover:text-primary'
                         }`}
                       >
                         {rep}
-                      </button>
+                      </Button>
                     );
                   })}
 
-                  <button
+                  <Button
+                    variant={repMode === 'custom' ? 'outline' : 'secondary'}
                     onClick={() => setRepMode('custom')}
-                    className={`aspect-square rounded-2xl font-headline text-sm font-bold transition-all flex flex-col items-center justify-center leading-tight ${
+                    className={`aspect-square h-auto rounded-2xl font-headline text-sm font-bold flex-col gap-1 ${
                       repMode === 'custom'
-                        ? 'bg-surface text-primary border border-primary/30 shadow-[0_0_15px_rgba(105,246,184,0.15)]'
-                        : 'bg-surface-container-highest text-on-surface-variant hover:bg-surface-bright hover:text-primary'
+                        ? 'border-primary/50 text-primary shadow-[0_0_15px_rgba(105,246,184,0.15)]'
+                        : 'text-on-surface-variant hover:text-primary'
                     }`}
                   >
                     <span className="material-symbols-outlined text-lg">tune</span>
                     Custom
-                  </button>
+                  </Button>
                 </div>
 
                 {repMode === 'custom' ? (
@@ -183,14 +210,14 @@ export default function HomePage() {
                     >
                       Enter Custom Reps
                     </label>
-                    <input
+                    <Input
                       id="custom-reps"
                       inputMode="numeric"
                       pattern="[0-9]*"
                       placeholder="e.g. 12"
                       value={customRepInput}
                       onChange={(event) => setCustomRepInput(event.target.value.replace(/\D/g, ''))}
-                      className="w-full rounded-xl border border-outline-variant/30 bg-surface-container-highest px-4 py-3 font-body text-base text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/40"
+                      className="w-full rounded-xl border-outline-variant/30 bg-surface-container-highest px-4 py-6 font-body text-base text-on-surface placeholder:text-on-surface-variant/60 focus-visible:ring-primary/40 focus-visible:border-primary/40"
                     />
                     {customRepInput.length > 0 && !isCustomRepValid ? (
                       <p className="mt-2 font-body text-xs text-tertiary">Please enter a whole number above 0.</p>
@@ -199,16 +226,15 @@ export default function HomePage() {
                 ) : null}
               </div>
 
-              <button
+              <Button
                 onClick={startSession}
                 disabled={isStartDisabled}
-                className={`w-full bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-lg py-5 rounded-xl transition-all flex justify-center items-center gap-2 relative z-10 ${
-                  isStartDisabled ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-90'
-                }`}
+                size="lg"
+                className="w-full bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-lg h-14 rounded-xl transition-all relative z-10 hover:opacity-90 disabled:opacity-50"
               >
                 Begin Session
                 <span className="material-symbols-outlined">arrow_forward</span>
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -342,13 +368,14 @@ export default function HomePage() {
             <p className="font-body text-on-surface-variant text-lg md:text-xl max-w-2xl mb-12 relative z-10">
               Stop guessing if your form is right. Let AI guide you to better movement and faster results.
             </p>
-            <button
+            <Button
+              size="lg"
               onClick={startSession}
-              className="bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-xl px-12 py-6 rounded-full hover:shadow-[0_0_40px_rgba(105,246,184,0.5)] transition-all duration-300 relative z-10 flex items-center gap-3"
+              className="bg-gradient-to-r from-primary to-primary-container text-on-primary-container font-headline font-bold text-xl px-12 h-16 rounded-full hover:shadow-[0_0_40px_rgba(105,246,184,0.5)] transition-all duration-300 relative z-10"
             >
               Start Live Session
               <span className="material-symbols-outlined font-bold">arrow_forward</span>
-            </button>
+            </Button>
           </div>
         </section>
       </main>

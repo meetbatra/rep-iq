@@ -15,7 +15,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from routes import predict as predict_router
-from routes import analyze as analyze_router
 from services import predictor
 
 from dotenv import load_dotenv
@@ -62,4 +61,4 @@ app.add_middleware(
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 app.include_router(predict_router.router)
-app.include_router(analyze_router.router)
+

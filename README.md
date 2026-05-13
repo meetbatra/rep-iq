@@ -13,18 +13,18 @@
 RepIQ is a comprehensive AI exercise coaching platform designed to automatically analyze workout videos and assess your form. Solving the problem of expensive personal trainers and injury risks from poor technique, RepIQ gives you instant, personalized feedback on your movements. The project leverages computer vision to track body joints, machine learning to classify form errors on a per-rep basis, and AI coaching models to deliver targeted, human-like advice to fix your technique. 
 
 ## How It Works ⚙️
-1. **User selects exercise and uploads video:** The user picks either "squat" or "pushup" and uploads a side-profile video via the frontend.
-2. **Backend extracts pose landmarks using MediaPipe:** The video is processed frame-by-frame through MediaPipe's Pose Landmarker to locate body joints.
-3. **Joint angles computed frame by frame:** Crucial angles (like knee, elbow, and back) are mathematically calculated across the timeline.
-4. **Rep detection using angle threshold logic:** The system segments the video into individual reps by monitoring peak extensions.
-5. **8 features extracted per rep:** A standardized feature vector is extracted per rep (primary/secondary mins, ranges, means, secondary angle at rep bottom, and movement ratio).
-6. **RandomForest model predicts correct/incorrect per rep:** Individual reps are classified by pre-trained scikit-learn models.
-7. **AI (or fallback rules) generates overall coaching suggestion:** If `AIPIPE_TOKEN` is configured, the backend uses the OpenAI SDK (via aipipe) to generate a personalized summary; otherwise it falls back to rule-based suggestions.
-8. **Frontend displays full rep-by-rep report:** The user receives a detailed breakdown of their biomechanics and direct feedback on how to improve.
+1. **User selects exercise:** The user picks either "squat" or "pushup" via the frontend.
+2. **Real-time webcam tracking:** The app accesses the device camera and tracks the user's body in real-time.
+3. **Frontend extracts pose landmarks using MediaPipe:** The video stream is processed frame-by-frame in the browser to locate body joints.
+4. **Joint angles computed frame by frame:** Crucial angles (like knee, elbow, and back) are mathematically calculated across the timeline.
+5. **Rep detection using angle threshold logic:** The system segments the video into individual reps by monitoring peak extensions locally.
+6. **Features extracted & sent to backend:** A standardized feature vector is extracted per rep and sent to the FastAPI backend.
+7. **AI model predicts correct/incorrect & generates coaching:** The backend predicts if the rep was correct using a RandomForest classifier, and then uses OpenAI to generate personalized real-time coaching suggestions.
+8. **Real-time voice feedback:** The Next.js frontend receives the coaching cue and instantly plays it using Murf Falcon streaming TTS.
 
 ### Architecture Diagram
 ```text
-Frontend → FastAPI → MediaPipe → ML Model → (AI API or Rule Engine) → Report
+Webcam → MediaPipe (Browser) → FastAPI → ML Model → OpenAI → Murf TTS → Voice Feedback
 ```
 
 ## Tech Stack 🛠
@@ -33,10 +33,9 @@ Frontend → FastAPI → MediaPipe → ML Model → (AI API or Rule Engine) → 
 | :--- | :--- |
 | **Python** | **Next.js 16** |
 | **FastAPI** | **TypeScript** |
-| **MediaPipe** (Pose Tracking) | **Tailwind CSS** (Styling) |
-| **OpenCV** (Video Processing) | |
-| **scikit-learn** (RandomForest) | |
-| **OpenAI Python SDK** (via aipipe proxy) | |
+| **scikit-learn** (RandomForest) | **Tailwind CSS** (Styling) |
+| **OpenAI Python SDK** | **MediaPipe** (Pose Tracking) |
+| | **Murf Falcon API** (TTS) |
 
 ## ML Models 🧠
 The backend relies on isolated, rep-level classification powered by `RandomForest` classifiers. 
@@ -60,19 +59,18 @@ The models were evaluated using **LOO (Leave-One-Out) cross validation**, achiev
 ### `repiq-api/` (Backend)
 - `main.py` - FastAPI entry point, lifespan events, and router registration
 - `requirements.txt` - Python backend dependencies
-- `services/analyzer.py` - Full video processing, ML feature extraction, and OpenAI proxy integration pipeline
+- `services/suggestions.py` - AI coaching generator using OpenAI
 - `services/predictor.py` - Manages scikit-learn `.pkl` model loading and inference logic
-- `routes/analyze.py` - Handles the multipart file upload endpoint (`POST /analyze`)
 - `routes/predict.py` - Handles direct feature-based inference endpoint (`POST /predict`)
-- `models/` - Directory storing the `.task` MediaPipe model and `.pkl` scikit-learn models
+- `models/` - Directory storing the `.pkl` scikit-learn models
 
 ### `repiq-client/` (Frontend)
 - `package.json` - Node.js dependencies and operational scripts
 - `app/layout.tsx` - Root Next.js layout, managing global metadata and fonts
-- `app/page.tsx` - The landing page and dropzone for video uploads
-- `app/report/page.tsx` - Displays the full rep-by-rep breakdown and AI coaching advice
-- `components/ExerciseSelector.tsx` - Client-side component for selecting the exercise and triggering the API call
-- `lib/api.ts` - Networking utilities to communicate with the FastAPI backend
+- `app/page.tsx` - The landing page
+- `app/session/page.tsx` - The real-time camera and rep detection view
+- `app/api/tts/route.ts` - Server-side proxy for streaming Murf Falcon TTS
+- `components/SessionView.tsx` - Core component managing MediaPipe and audio queues
 
 ## Getting Started 🚀
 
@@ -96,11 +94,10 @@ The models were evaluated using **LOO (Leave-One-Out) cross validation**, achiev
    ```bash
    curl -o models/pose_landmarker.task -L https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
    ```
-5. *(Optional)* Create a `.env` file and add your AI token to enable AI-generated overall suggestions:
+5. Create a `.env` file and add your OpenAI API key for real-time AI suggestions:
    ```env
-   AIPIPE_TOKEN=your_token_here
+   OPENAI_API_KEY=your_openai_api_key_here
    ```
-   If omitted, the backend falls back to rule-based overall suggestions.
 6. Run the server:
    ```bash
    uvicorn main:app --reload
@@ -112,7 +109,11 @@ The models were evaluated using **LOO (Leave-One-Out) cross validation**, achiev
    ```bash
    npm install
    ```
-3. Run the development server:
+3. Create a `.env.local` file and add your Murf API key for voice feedback:
+   ```env
+   MURF_API_KEY=your_murf_api_key_here
+   ```
+4. Run the development server:
    ```bash
    npm run dev
    ```
@@ -131,34 +132,9 @@ Run pose-correction inference directly from extracted geometric features.
 - **Response:**
   ```json
   {
-    "exercise": "squat",
     "prediction": "incorrect",
-    "confidence": 88.5
-  }
-  ```
-
-### POST `/analyze`
-Upload a video for full end-to-end analysis.
-- **Form Data Fields:**
-  - `exercise`: `"squat"` or `"pushup"`
-  - `video`: The video file (`.mp4`, `.mov`, etc.)
-- **Response:**
-  ```json
-  {
-    "exercise": "squat",
-    "total_reps": 5,
-    "correct_reps": 4,
-    "incorrect_reps": 1,
-    "overall_score": 80.0,
-    "reps": [
-      {
-        "rep_number": 1,
-        "prediction": "correct",
-        "confidence": 95.2,
-        "suggestion": null
-      }
-    ],
-    "overall_suggestion": "Great job! Try to keep your chest up slightly more at the bottom of the movement."
+    "confidence": 88.5,
+    "suggestion": "Push your knees out to keep them in line with your toes."
   }
   ```
 

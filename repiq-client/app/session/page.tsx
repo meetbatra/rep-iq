@@ -2,7 +2,8 @@
 
 import { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import SessionView, { RepResult } from '@/components/SessionView';
+import SessionView from '@/components/SessionView';
+import type { RepResult } from '@/hooks/usePoseTracker';
 
 function SessionContent() {
   const searchParams = useSearchParams();
