@@ -96,18 +96,88 @@ body {
   overflow-x: hidden;
 }
 
-/* Clerk UserButton popover hard override (menu text was rendering black). */
-[class*="cl-userButtonPopover"] {
-  color: #f6f6fc !important;
+/* Clerk dark-mode text/background safety overrides. */
+:root {
+  --clerk-color-foreground: #f6f6fc;
+  --clerk-color-muted-foreground: #aaabb0;
+  --clerk-color-background: #111318;
+  --clerk-color-input: #1d2025;
+  --clerk-color-input-foreground: #f6f6fc;
+  --clerk-color-border: #46484d;
 }
 
-[class*="cl-userButtonPopover"] * {
-  color: #f6f6fc !important;
-}
-
-[class*="cl-userButtonPopoverCard"] {
+.cl-card,
+.cl-footer,
+.cl-modalContent,
+.cl-userButtonPopoverCard {
   background: #111318 !important;
-  border: 1px solid #46484d !important;
+  border-color: #46484d !important;
+}
+
+.cl-formFieldLabel,
+.cl-headerTitle,
+.cl-headerSubtitle,
+.cl-socialButtonsBlockButton,
+.cl-socialButtonsBlockButtonText,
+.cl-userButtonPopoverActionButton,
+.cl-userButtonPopoverActionButtonText,
+.cl-userButtonPopoverActionButtonIcon,
+.cl-userPreviewMainIdentifier,
+.cl-userPreviewSecondaryIdentifier,
+.cl-footerActionText,
+.cl-footerActionLink,
+.cl-profileSectionTitle,
+.cl-profileSectionPrimaryText,
+.cl-navbarButton,
+.cl-breadcrumbsItem,
+.cl-badge,
+.cl-menuItem,
+.cl-menuButton,
+.cl-actionCard {
+  color: #f6f6fc !important;
+}
+
+.cl-socialButtonsBlockButton,
+.cl-socialButtonsIconButton {
+  border: 1px solid #525862 !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: #f6f6fc !important;
+  background: #171a1f !important;
+}
+
+.cl-socialButtonsBlockButton:hover,
+.cl-socialButtonsBlockButton:focus-visible,
+.cl-socialButtonsIconButton:hover,
+.cl-socialButtonsIconButton:focus-visible {
+  border: 1px solid #656d78 !important;
+  background: #1d2025 !important;
+  box-shadow: none !important;
+}
+
+
+/* Keep provider icons visible on dark backgrounds */
+.cl-socialButtonsProviderIcon,
+[class*="cl-socialButtonsProviderIcon"] {
+  color: #d3d7de !important;
+  fill: #d3d7de !important;
+}
+
+/* Apple icon can render dark depending on provider asset/theme; force invert */
+.cl-socialButtonsProviderIcon__apple,
+[class*="socialButtonsProviderIcon__apple"] {
+  filter: brightness(0) invert(1) !important;
+}
+
+.cl-formFieldInput,
+.cl-otpCodeFieldInput {
+  background: #1d2025 !important;
+  color: #f6f6fc !important;
+  border-color: #525862 !important;
+}
+
+.cl-formFieldInput::placeholder {
+  color: #aaabb0 !important;
 }
 
 .material-symbols-outlined {
