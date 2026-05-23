@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+}
+
+model UsersProfile {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clerkUserId String   @unique @map("clerk_user_id")
+  displayName String?  @map("display_name")
+  avatarUrl   String?  @map("avatar_url")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("users_profile")
+}
+
+model WorkoutSession {
+  id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clerkUserId          String            @map("clerk_user_id")
+  exerciseType         String            @map("exercise_type")
+  targetReps           Int               @map("target_reps")
+  status               String            @default("in_progress")
+  startedAt            DateTime          @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedAt              DateTime?         @map("ended_at") @db.Timestamptz(6)
+  deviceInfo           Json              @default("{}") @map("device_info")
+  summaryCache         Json              @default("{}") @map("summary_cache")
+  aiSummaryText        String?           @map("ai_summary_text")
+  aiSummaryModel       String?           @map("ai_summary_model")
+  aiSummaryGeneratedAt DateTime?         @map("ai_summary_generated_at") @db.Timestamptz(6)
+  aiSummaryInputVersion String?          @default("v1") @map("ai_summary_input_version")
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  sessionReps          SessionRep[]
+  repFrameMetrics      RepFrameMetric[]
+  coachingEvents       CoachingEvent[]
+  repMediaAssets       RepMediaAsset[]
+  sessionAnalytics     SessionAnalytics?
+
+  @@index([clerkUserId, createdAt(sort: Desc)], map: "idx_workout_sessions_user_created")
+  @@map("workout_sessions")
+}
+
+model SessionRep {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId         String         @map("session_id") @db.Uuid
+  clerkUserId       String         @map("clerk_user_id")
+  repIndex          Int            @map("rep_index")
+  prediction        String
+  confidence        Float?
+  suggestion        String?
+  repDurationMs     Int?           @map("rep_duration_ms")
+  primaryAngleMin   Float?         @map("primary_angle_min")
+  primaryAngleMax   Float?         @map("primary_angle_max")
+  secondaryAngleMin Float?         @map("secondary_angle_min")
+  secondaryAngleMax Float?         @map("secondary_angle_max")
+  featureVector     Float[]        @default([]) @map("feature_vector")
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  session           WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, repIndex])
+  @@index([sessionId, repIndex], map: "idx_session_reps_session_rep")
+  @@map("session_reps")
+}
+
+model RepFrameMetric {
+  id              BigInt         @id @default(autoincrement())
+  sessionId       String         @map("session_id") @db.Uuid
+  clerkUserId     String         @map("clerk_user_id")
+  repIndex        Int?           @map("rep_index")
+  tsOffsetMs      Int            @map("ts_offset_ms")
+  primaryAngle    Float          @map("primary_angle")
+  secondaryAngle  Float          @map("secondary_angle")
+  phase           String
+  landmarkQuality Float?         @map("landmark_quality")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  session         WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, repIndex, tsOffsetMs])
+  @@index([sessionId, tsOffsetMs], map: "idx_rep_frame_metrics_session_ts")
+  @@index([clerkUserId, createdAt(sort: Desc)], map: "idx_rep_frame_metrics_user_created")
+  @@map("rep_frame_metrics")
+}
+
+model CoachingEvent {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId   String         @map("session_id") @db.Uuid
+  clerkUserId String         @map("clerk_user_id")
+  repIndex    Int?           @map("rep_index")
+  cueText     String         @map("cue_text")
+  cueSource   String         @map("cue_source")
+  ttsProvider String         @map("tts_provider")
+  playedAtMs  Int?           @map("played_at_ms")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  session     WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt], map: "idx_coaching_events_session_created")
+  @@map("coaching_events")
+}
+
+model RepMediaAsset {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId   String         @map("session_id") @db.Uuid
+  clerkUserId String         @map("clerk_user_id")
+  repIndex    Int?           @map("rep_index")
+  provider    String         @default("cloudinary")
+  publicId    String         @map("public_id")
+  secureUrl   String         @map("secure_url")
+  durationMs  Int?           @map("duration_ms")
+  bytes       Int?
+  mimeType    String?        @map("mime_type")
+  expiresAt   DateTime?      @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  session     WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt], map: "idx_rep_media_assets_session_created")
+  @@map("rep_media_assets")
+}
+
+model SessionAnalytics {
+  sessionId        String         @id @map("session_id") @db.Uuid
+  clerkUserId      String         @map("clerk_user_id")
+  correctReps      Int            @default(0) @map("correct_reps")
+  incorrectReps    Int            @default(0) @map("incorrect_reps")
+  unknownReps      Int            @default(0) @map("unknown_reps")
+  totalAnalyzedReps Int           @default(0) @map("total_analyzed_reps")
+  correctnessRate  Float          @default(0) @map("correctness_rate")
+  avgConfidence    Float          @default(0) @map("avg_confidence")
+  dominantErrorType String?       @map("dominant_error_type")
+  formScore        Float          @default(0) @map("form_score")
+  updatedAt        DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
+  session          WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("session_analytics")
+}

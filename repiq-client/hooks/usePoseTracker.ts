@@ -8,6 +8,29 @@ export interface RepResult {
   prediction: string;
   confidence: number;
   suggestion: string | null;
+  repDurationMs: number | null;
+  primaryAngleMin: number | null;
+  primaryAngleMax: number | null;
+  secondaryAngleMin: number | null;
+  secondaryAngleMax: number | null;
+  featureVector: number[];
+}
+
+export interface FrameMetric {
+  repIndex: number | null;
+  tsOffsetMs: number;
+  primaryAngle: number;
+  secondaryAngle: number;
+  phase: 'eccentric' | 'bottom' | 'concentric' | 'lockout' | 'unknown';
+  landmarkQuality: number | null;
+}
+
+export interface CueEvent {
+  repIndex: number | null;
+  cueText: string;
+  cueSource: 'model' | 'heuristic' | 'manual';
+  ttsProvider: 'kokoro_local' | 'murf_api';
+  playedAtMs: number | null;
 }
 
 interface UsePoseTrackerProps {
@@ -17,6 +40,9 @@ interface UsePoseTrackerProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   onSessionComplete: (results: RepResult[]) => void;
   queueAudio: (text: string) => void;
+  onRepAnalyzed?: (rep: RepResult) => void;
+  onFrameMetric?: (metric: FrameMetric) => void;
+  onCueGenerated?: (cue: CueEvent) => void;
 }
 
 export function usePoseTracker({
@@ -25,7 +51,10 @@ export function usePoseTracker({
   videoRef,
   canvasRef,
   onSessionComplete,
-  queueAudio
+  queueAudio,
+  onRepAnalyzed,
+  onFrameMetric,
+  onCueGenerated,
 }: UsePoseTrackerProps) {
   const poseLandmarkerRef = useRef<PoseLandmarker | null>(null);
   const repDetectorRef = useRef<RepDetector | null>(null);
@@ -39,6 +68,9 @@ export function usePoseTracker({
   const isDetectingRef = useRef(false);
   const initStartedRef = useRef(false);
   const unmountedRef = useRef(false);
+  const sessionStartTsRef = useRef<number | null>(null);
+  const repStartTsRef = useRef<number | null>(null);
+  const lastFrameEmitTsRef = useRef(0);
 
   const [isInitializing, setIsInitializing] = useState(false);
   const [isCameraReady, setIsCameraReady] = useState(false);
@@ -75,6 +107,9 @@ export function usePoseTracker({
   const startDetection = () => {
     if (!loopStartedRef.current && cameraReadyRef.current && poseReadyRef.current) {
       loopStartedRef.current = true;
+      sessionStartTsRef.current = null;
+      repStartTsRef.current = null;
+      lastFrameEmitTsRef.current = 0;
       startDetectionLoop();
     }
   };
@@ -100,6 +135,15 @@ export function usePoseTracker({
   };
 
   const isCorrectPrediction = (prediction: string) => prediction.toLowerCase() === 'correct';
+
+  const computePhase = (primaryAngle: number): FrameMetric['phase'] => {
+    const depthThreshold = exercise === 'squat' ? 95 : 90;
+    const lockoutThreshold = exercise === 'squat' ? 160 : 155;
+    if (primaryAngle >= lockoutThreshold) return 'lockout';
+    if (primaryAngle <= depthThreshold) return 'bottom';
+    if (isInRep) return 'concentric';
+    return 'eccentric';
+  };
 
   const startDetectionLoop = () => {
     const detectFrame = async () => {
@@ -136,6 +180,9 @@ export function usePoseTracker({
           timestampMs = lastTimestampRef.current + 1;
         }
         lastTimestampRef.current = timestampMs;
+        if (sessionStartTsRef.current === null) {
+          sessionStartTsRef.current = timestampMs;
+        }
         const result = poseLandmarkerRef.current.detectForVideo(video, timestampMs);
 
         if (result.landmarks && result.landmarks.length > 0) {
@@ -155,6 +202,19 @@ export function usePoseTracker({
           const angles = computeAngles(landmarks, exercise);
           setCurrentAngle(Math.round(angles.primary));
 
+          if (onFrameMetric && timestampMs - lastFrameEmitTsRef.current >= 120) {
+            const sessionStart = sessionStartTsRef.current ?? timestampMs;
+            onFrameMetric({
+              repIndex: isInRep ? repDetectorRef.current.repCount + 1 : null,
+              tsOffsetMs: Math.max(0, timestampMs - sessionStart),
+              primaryAngle: Math.round(angles.primary * 100) / 100,
+              secondaryAngle: Math.round(angles.secondary * 100) / 100,
+              phase: computePhase(angles.primary),
+              landmarkQuality: 1,
+            });
+            lastFrameEmitTsRef.current = timestampMs;
+          }
+
           const repResult = repDetectorRef.current.processFrame(angles.primary, angles.secondary);
 
           if (repResult?.repCompleted) {
@@ -163,19 +223,46 @@ export function usePoseTracker({
 
             const features = computeFeatures(repResult.buffer);
             const prediction = await predictRep(features);
+            const primaryAngles = repResult.buffer.map((sample) => sample.primary);
+            const secondaryAngles = repResult.buffer.map((sample) => sample.secondary);
+            const repStartTs = repStartTsRef.current;
+            const repDurationMs =
+              repStartTs !== null && timestampMs > repStartTs ? timestampMs - repStartTs : null;
+            repStartTsRef.current = null;
 
             const resultObj: RepResult = {
               repNumber: repDetectorRef.current.repCount,
               prediction: prediction.prediction,
               confidence: prediction.confidence,
-              suggestion: prediction.suggestion || null
+              suggestion: prediction.suggestion || null,
+              repDurationMs,
+              primaryAngleMin: primaryAngles.length ? Math.min(...primaryAngles) : null,
+              primaryAngleMax: primaryAngles.length ? Math.max(...primaryAngles) : null,
+              secondaryAngleMin: secondaryAngles.length ? Math.min(...secondaryAngles) : null,
+              secondaryAngleMax: secondaryAngles.length ? Math.max(...secondaryAngles) : null,
+              featureVector: features,
             };
 
             if (prediction.suggestion) {
               queueAudio(prediction.suggestion);
+              if (onCueGenerated) {
+                onCueGenerated({
+                  repIndex: resultObj.repNumber,
+                  cueText: prediction.suggestion,
+                  cueSource: 'model',
+                  ttsProvider: 'kokoro_local',
+                  playedAtMs:
+                    sessionStartTsRef.current !== null
+                      ? Math.max(0, timestampMs - sessionStartTsRef.current)
+                      : null,
+                });
+              }
             }
 
             resultsRef.current.push(resultObj);
+            if (onRepAnalyzed) {
+              onRepAnalyzed(resultObj);
+            }
             setLastResult({ prediction: prediction.prediction, confidence: prediction.confidence });
             setIsAnalyzing(false);
 
@@ -195,6 +282,9 @@ export function usePoseTracker({
             const nowInRep = angles.primary < (exercise === 'squat' ? 160 : 155);
             if (wasInRep !== nowInRep) {
               setIsInRep(nowInRep);
+              if (nowInRep) {
+                repStartTsRef.current = timestampMs;
+              }
             }
           }
         }
